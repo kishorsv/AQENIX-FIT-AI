@@ -1,0 +1,70 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Represents the comprehensive profile, biometrics, assessments, and AI personalized plans for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "dob": { "type": "string" },
+        "age": { "type": "number" },
+        "gender": { "type": "string" },
+        "country": { "type": "string" },
+        "state": { "type": "string" },
+        "city": { "type": "string" },
+        "preferredLanguage": { "type": "string" },
+        "timeZone": { "type": "string" },
+        "height": { "type": "number" },
+        "weight": { "type": "number" },
+        "targetWeight": { "type": "number" },
+        "bodyFatPct": { "type": "number" },
+        "measurements": { "type": "object" },
+        "fitnessGoal": { "type": "string" },
+        "fitnessLevel": { "type": "string" },
+        "workoutPreference": { "type": "string" },
+        "equipment": { "type": "string" },
+        "occupation": { "type": "string" },
+        "dailyActivityLevel": { "type": "string" },
+        "steps": { "type": "number" },
+        "wakeTime": { "type": "string" },
+        "bedtime": { "type": "string" },
+        "sleepHours": { "type": "number" },
+        "waterIntake": { "type": "number" },
+        "smoking": { "type": "string" },
+        "alcohol": { "type": "string" },
+        "dietType": { "type": "string" },
+        "allergies": { "type": "string" },
+        "mealsPerDay": { "type": "number" },
+        "preferredMealTimes": { "type": "array" },
+        "waterIntakeGoal": { "type": "number" },
+        "supplements": { "type": "string" },
+        "bmi": { "type": "number" },
+        "bmr": { "type": "number" },
+        "tdee": { "type": "number" },
+        "dailyCalorieTarget": { "type": "number" },
+        "dailyProteinTarget": { "type": "number" },
+        "dailyCarbohydrateTarget": { "type": "number" },
+        "dailyFatTarget": { "type": "number" },
+        "dailyWaterGoal": { "type": "number" },
+        "recommendedSleepDuration": { "type": "number" },
+        "personalizedWorkoutDifficulty": { "type": "string" },
+        "initialFitnessScore": { "type": "number" },
+        "initialHealthScore": { "type": "number" },
+        "personalizedPlan": { "type": "object" },
+        "onboardingComplete": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "fullName", "email", "onboardingComplete"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User account, physiological profile, and AI generated personalized plans."
+    }
+  }
+}
