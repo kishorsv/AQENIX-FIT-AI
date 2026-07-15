@@ -69,6 +69,7 @@ const MUSCLE_DETAILS: Record<
 export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
   const [view, setView] = useState<"front" | "back">("front");
   const [selectedMuscle, setSelectedMuscle] = useState<string>("Chest");
+  const [isExerciseHovered, setIsExerciseHovered] = useState<boolean>(false);
 
   const activeExercises = getExercisesByMuscle(selectedMuscle);
   const detail = MUSCLE_DETAILS[selectedMuscle] || {
@@ -76,6 +77,25 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
     function: "Locomotor functionality.",
     stretching: "General static hold for 30s.",
     recoveryTime: "48 hours",
+  };
+
+  const getMuscleProps = (muscleName: string, activeColor: string) => {
+    const isSelected = selectedMuscle === muscleName;
+    const isPulsing = isSelected && isExerciseHovered;
+    
+    let fill = isSelected ? activeColor : "#334155";
+    if (isPulsing) {
+      fill = activeColor === "#22d3ee" ? "#06b6d4" : "#10b981";
+    }
+
+    let className = "transition-all duration-300 ";
+    if (isPulsing) {
+      className += "animate-pulse drop-shadow-[0_0_12px_rgba(6,182,212,0.9)]";
+    } else {
+      className += activeColor === "#22d3ee" ? "group-hover:fill-cyan-400" : "group-hover:fill-emerald-400";
+    }
+
+    return { fill, className };
   };
 
   return (
@@ -147,16 +167,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Shoulder */}
                     <path
                       d="M 72 54 C 65 54, 60 62, 58 72 L 66 84 C 68 76, 72 68, 76 60 Z"
-                      fill={selectedMuscle === "Shoulders" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Shoulders", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Shoulder */}
                     <path
                       d="M 128 54 C 135 54, 140 62, 142 72 L 134 84 C 132 76, 128 68, 124 60 Z"
-                      fill={selectedMuscle === "Shoulders" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Shoulders", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -171,16 +189,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Chest */}
                     <path
                       d="M 100 60 L 76 60 L 68 84 L 100 90 Z"
-                      fill={selectedMuscle === "Chest" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Chest", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Chest */}
                     <path
                       d="M 100 60 L 124 60 L 132 84 L 100 90 Z"
-                      fill={selectedMuscle === "Chest" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Chest", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -195,16 +211,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Bicep */}
                     <path
                       d="M 58 72 L 50 100 L 58 116 L 64 84 Z"
-                      fill={selectedMuscle === "Biceps" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Biceps", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Bicep */}
                     <path
                       d="M 142 72 L 150 100 L 142 116 L 136 84 Z"
-                      fill={selectedMuscle === "Biceps" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Biceps", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -222,8 +236,7 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                       width="44"
                       height="50"
                       rx="4"
-                      fill={selectedMuscle === "Abs" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Abs", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -242,16 +255,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Quad */}
                     <path
                       d="M 76 146 L 98 146 L 94 200 L 76 195 Z"
-                      fill={selectedMuscle === "Quads" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Quads", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Quad */}
                     <path
                       d="M 124 146 L 102 146 L 106 200 L 124 195 Z"
-                      fill={selectedMuscle === "Quads" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Quads", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -269,8 +280,7 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                   >
                     <path
                       d="M 84 54 L 100 48 L 116 54 L 126 62 L 100 70 L 74 62 Z"
-                      fill={selectedMuscle === "Shoulders" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Shoulders", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -285,16 +295,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Lat */}
                     <path
                       d="M 100 70 L 72 62 L 68 96 L 98 120 Z"
-                      fill={selectedMuscle === "Lats" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Lats", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Lat */}
                     <path
                       d="M 100 70 L 128 62 L 132 96 L 102 120 Z"
-                      fill={selectedMuscle === "Lats" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Lats", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -309,16 +317,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Tricep */}
                     <path
                       d="M 68 62 L 58 72 L 50 100 L 62 84 Z"
-                      fill={selectedMuscle === "Triceps" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Triceps", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Tricep */}
                     <path
                       d="M 132 62 L 142 72 L 150 100 L 138 84 Z"
-                      fill={selectedMuscle === "Triceps" ? "#22d3ee" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-cyan-400"
+                      {...getMuscleProps("Triceps", "#22d3ee")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -333,16 +339,14 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                     {/* Left Hamstring */}
                     <path
                       d="M 76 146 L 98 146 L 95 198 L 76 190 Z"
-                      fill={selectedMuscle === "Hamstrings" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Hamstrings", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
                     {/* Right Hamstring */}
                     <path
                       d="M 124 146 L 102 146 L 105 198 L 124 190 Z"
-                      fill={selectedMuscle === "Hamstrings" ? "#10b981" : "#334155"}
-                      className="transition-all duration-300 group-hover:fill-emerald-400"
+                      {...getMuscleProps("Hamstrings", "#10b981")}
                       stroke="#0f172a"
                       strokeWidth="1.5"
                     />
@@ -387,24 +391,24 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
 
             {/* Anatomy Cards */}
             <div className="space-y-4 text-sm">
-              <div className="bg-zinc-950/40 p-3.5 rounded-none border border-white/5 flex gap-3">
-                <Heart className="w-4 h-4 text-white/50 shrink-0 mt-0.5" />
+              <div className={`transition-all duration-300 bg-zinc-950/40 p-3.5 rounded-none border flex gap-3 ${isExerciseHovered ? "border-cyan-500/50 bg-cyan-950/10 shadow-[0_0_15px_rgba(6,182,212,0.15)] animate-pulse" : "border-white/5"}`}>
+                <Heart className={`w-4 h-4 shrink-0 mt-0.5 transition-all duration-300 ${isExerciseHovered ? "text-cyan-400" : "text-white/50"}`} />
                 <div>
                   <h5 className="font-mono text-[9px] text-white/40 uppercase font-bold tracking-widest">Primary Anatomy</h5>
                   <p className="text-white/70 font-sans mt-1 leading-relaxed text-xs">{detail.anatomy}</p>
                 </div>
               </div>
 
-              <div className="bg-zinc-950/40 p-3.5 rounded-none border border-white/5 flex gap-3">
-                <Shield className="w-4 h-4 text-white/50 shrink-0 mt-0.5" />
+              <div className={`transition-all duration-300 bg-zinc-950/40 p-3.5 rounded-none border flex gap-3 ${isExerciseHovered ? "border-emerald-500/50 bg-emerald-950/10 shadow-[0_0_15px_rgba(16,185,129,0.15)] animate-pulse" : "border-white/5"}`}>
+                <Shield className={`w-4 h-4 shrink-0 mt-0.5 transition-all duration-300 ${isExerciseHovered ? "text-emerald-400" : "text-white/50"}`} />
                 <div>
                   <h5 className="font-mono text-[9px] text-white/40 uppercase font-bold tracking-widest">Biomechanical Function</h5>
                   <p className="text-white/70 font-sans mt-1 leading-relaxed text-xs">{detail.function}</p>
                 </div>
               </div>
 
-              <div className="bg-zinc-950/40 p-3.5 rounded-none border border-white/5 flex gap-3">
-                <Heart className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+              <div className={`transition-all duration-300 bg-zinc-950/40 p-3.5 rounded-none border flex gap-3 ${isExerciseHovered ? "border-indigo-500/50 bg-indigo-950/10 shadow-[0_0_15px_rgba(99,102,241,0.15)] animate-pulse" : "border-white/5"}`}>
+                <Heart className={`w-4 h-4 shrink-0 mt-0.5 transition-all duration-300 ${isExerciseHovered ? "text-indigo-400" : "text-indigo-400/70"}`} />
                 <div>
                   <h5 className="font-mono text-[9px] text-white/40 uppercase font-bold tracking-widest">Active Stretching Guidance</h5>
                   <p className="text-white/70 font-sans mt-1 leading-relaxed text-xs">{detail.stretching}</p>
@@ -425,6 +429,8 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
                 <button
                   key={ex.id}
                   onClick={() => onSelectExercise(ex)}
+                  onMouseEnter={() => setIsExerciseHovered(true)}
+                  onMouseLeave={() => setIsExerciseHovered(false)}
                   className="flex items-center justify-between p-2.5 bg-zinc-900 border border-white/10 hover:border-white hover:bg-zinc-850 rounded-none text-left text-xs transition-all duration-200 group text-white/80 hover:text-white cursor-pointer"
                 >
                   <span className="font-bold font-sans truncate">{ex.name}</span>

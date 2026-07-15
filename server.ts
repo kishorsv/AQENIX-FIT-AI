@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel, GenerateVideosOperation } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 
 // Load environment variables
@@ -215,7 +215,7 @@ app.post("/api/gemini/recommendations", async (req, res) => {
 // 2. Chatbot proxy endpoint
 app.post("/api/gemini/chat", async (req, res) => {
   try {
-    const { message, history } = req.body;
+    const { message, history, useSearchGrounding, useHighThinking } = req.body;
     if (!message) {
       return res.status(400).json({ error: "Message is required" });
     }
@@ -231,14 +231,57 @@ app.post("/api/gemini/chat", async (req, res) => {
     let formattedPrompt = "";
     if (history && Array.isArray(history)) {
       history.forEach((h: any) => {
-        const sender = h.role === "user" ? "User" : "Coach Jax";
+        const sender = h.role === "user" || h.role === "model" ? (h.role === "user" ? "User" : "Coach Jax") : "User";
         formattedPrompt += `${sender}: ${h.content}\n`;
       });
     }
     formattedPrompt += `User: ${message}\nCoach Jax:`;
 
-    const aiResponse = await runGeminiQuery(formattedPrompt, systemInstruction);
-    res.json({ response: aiResponse });
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    // Determine model and configurations
+    let model = "gemini-3.5-flash";
+    const config: any = {
+      systemInstruction
+    };
+
+    if (useHighThinking) {
+      model = "gemini-3.1-pro-preview";
+      config.thinkingConfig = {
+        thinkingLevel: ThinkingLevel.HIGH
+      };
+      // Do NOT set maxOutputTokens for thinking mode
+    }
+
+    if (useSearchGrounding) {
+      config.tools = [{ googleSearch: {} }];
+    }
+
+    const response = await ai.models.generateContent({
+      model,
+      contents: formattedPrompt,
+      config
+    });
+
+    const aiResponseText = response.text || "";
+
+    // Extract grounding sources if search was active
+    let groundingSources: any[] = [];
+    if (useSearchGrounding) {
+      const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+      if (chunks) {
+        groundingSources = chunks
+          .map((c: any) => ({
+            title: c.web?.title || c.web?.uri || "Search Reference",
+            uri: c.web?.uri
+          }))
+          .filter((s: any) => s.uri);
+      }
+    }
+
+    res.json({ response: aiResponseText, groundingSources });
   } catch (err: any) {
     console.error("Error in /api/gemini/chat:", err);
     res.status(500).json({ error: err.message || "Failed to communicate with AI Coach" });
@@ -599,6 +642,235 @@ app.post("/api/gemini/analyze-onboarding", async (req, res) => {
       aiRoadmap: `Month 1: Metabolic Adaptations & Neuromuscular Coordination. Month 2: Strength Base Hypertrophy & Density Increments. Month 3: Caloric Rebalancing, Muscle Definition & Peak Bio-telemetry Alignment.`,
       coachingFeedback: `Excellent baselines, ${profile.fullName || "Athlete"}. Based on your BMI of ${bmi} and TDEE of ${tdee} kcal, we have configured a customized ${calGoal} kcal thermodynamic profile. Stick to the meal splits and checking off steps daily!`
     });
+  }
+});
+
+// 6. Image Generation Endpoint
+app.post("/api/gemini/generate-image", async (req, res) => {
+  try {
+    const { prompt, model, aspectRatio, imageSize } = req.body;
+    if (!prompt) {
+      return res.status(400).json({ error: "Prompt is required" });
+    }
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    // Supported aspect ratios in the model: "1:1", "3:4", "4:3", "9:16", "16:9"
+    // If user asked for non-standard, map them safely
+    let selectedRatio = aspectRatio || "1:1";
+    if (selectedRatio === "21:9") selectedRatio = "16:9";
+    if (selectedRatio === "2:3") selectedRatio = "3:4";
+    if (selectedRatio === "3:2") selectedRatio = "4:3";
+
+    const response = await ai.models.generateContent({
+      model: model || "gemini-3.1-flash-image-preview",
+      contents: {
+        parts: [{ text: prompt }]
+      },
+      config: {
+        imageConfig: {
+          aspectRatio: selectedRatio,
+          imageSize: imageSize || "1K"
+        }
+      }
+    });
+
+    let base64Image = "";
+    if (response.candidates?.[0]?.content?.parts) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part.inlineData) {
+          base64Image = part.inlineData.data;
+          break;
+        }
+      }
+    }
+
+    if (!base64Image) {
+      throw new Error("No image data returned from Gemini.");
+    }
+
+    res.json({ imageUrl: `data:image/png;base64,${base64Image}` });
+  } catch (err: any) {
+    console.error("Error in generate-image:", err);
+    res.status(500).json({ error: err.message || "Failed to generate image" });
+  }
+});
+
+// 7. Video Generation Endpoint (Veo)
+app.post("/api/gemini/generate-video", async (req, res) => {
+  try {
+    const { prompt, imageBytes, mimeType, aspectRatio, resolution } = req.body;
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    const config: any = {
+      numberOfVideos: 1,
+      resolution: resolution || "720p",
+      aspectRatio: aspectRatio || "16:9"
+    };
+
+    const generateParams: any = {
+      model: "veo-3.1-fast-generate-preview",
+      config
+    };
+
+    if (prompt) {
+      generateParams.prompt = prompt;
+    }
+
+    if (imageBytes) {
+      // Remove data url prefix if present
+      let cleanedBytes = imageBytes;
+      let detectedMime = mimeType || "image/png";
+      if (imageBytes.startsWith("data:")) {
+        const matches = imageBytes.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.*)$/);
+        if (matches && matches.length === 3) {
+          detectedMime = matches[1];
+          cleanedBytes = matches[2];
+        }
+      }
+      generateParams.image = {
+        imageBytes: cleanedBytes,
+        mimeType: detectedMime
+      };
+    }
+
+    const operation = await ai.models.generateVideos(generateParams);
+    res.json({ operationName: operation.name });
+  } catch (err: any) {
+    console.error("Error starting video generation:", err);
+    res.status(500).json({ error: err.message || "Failed to start video generation" });
+  }
+});
+
+// 8. Video Status Endpoint
+app.post("/api/gemini/video-status", async (req, res) => {
+  try {
+    const { operationName } = req.body;
+    if (!operationName) {
+      return res.status(400).json({ error: "operationName is required" });
+    }
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    const op = new GenerateVideosOperation();
+    op.name = operationName;
+    const updated = await ai.operations.getVideosOperation({ operation: op });
+    res.json({
+      done: updated.done,
+      response: updated.response,
+      error: updated.error
+    });
+  } catch (err: any) {
+    console.error("Error polling video status:", err);
+    res.status(500).json({ error: err.message || "Failed to get video status" });
+  }
+});
+
+// 9. Video Download & Proxy Endpoint
+app.post("/api/gemini/video-download", async (req, res) => {
+  try {
+    const { operationName } = req.body;
+    if (!operationName) {
+      return res.status(400).json({ error: "operationName is required" });
+    }
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    const op = new GenerateVideosOperation();
+    op.name = operationName;
+    const updated = await ai.operations.getVideosOperation({ operation: op });
+    const uri = updated.response?.generatedVideos?.[0]?.video?.uri;
+    if (!uri) {
+      return res.status(404).json({ error: "Video URI is not ready yet." });
+    }
+
+    const videoRes = await fetch(uri, {
+      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY! },
+    });
+
+    if (!videoRes.ok) {
+      throw new Error(`Failed to download video from Google servers: ${videoRes.statusText}`);
+    }
+
+    const buffer = await videoRes.arrayBuffer();
+    res.setHeader("Content-Type", "video/mp4");
+    res.send(Buffer.from(buffer));
+  } catch (err: any) {
+    console.error("Error downloading video:", err);
+    res.status(500).json({ error: err.message || "Failed to download video" });
+  }
+});
+
+// 10. Smart Plate AI Meal Scanner Endpoint
+app.post("/api/gemini/analyze-meal", async (req, res) => {
+  try {
+    const { imageBytes, mimeType } = req.body;
+    if (!imageBytes) {
+      return res.status(400).json({ error: "Image data is required" });
+    }
+    if (!ai) {
+      throw new Error("Gemini AI integration is not active or API key is missing.");
+    }
+
+    // Clean base64 data prefix if present
+    let cleanedBytes = imageBytes;
+    let detectedMime = mimeType || "image/png";
+    if (imageBytes.startsWith("data:")) {
+      const matches = imageBytes.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.*)$/);
+      if (matches && matches.length === 3) {
+        detectedMime = matches[1];
+        cleanedBytes = matches[2];
+      }
+    }
+
+    const responseSchema = {
+      type: Type.OBJECT,
+      properties: {
+        mealName: { type: Type.STRING },
+        calories: { type: Type.INTEGER },
+        protein: { type: Type.INTEGER },
+        carbs: { type: Type.INTEGER },
+        fats: { type: Type.INTEGER },
+        fiber: { type: Type.INTEGER },
+        items: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING }
+        },
+        confidence: { type: Type.INTEGER }
+      },
+      required: ["mealName", "calories", "protein", "carbs", "fats", "fiber", "items", "confidence"]
+    };
+
+    const prompt = "Analyze this meal photo. Estimate its name, total calories (kcal), protein (g), carbs (g), fats (g), fiber (g), separate ingredients/items seen, and your confidence score (1-100%). Be realistic and precise based on visual proportions.";
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: [
+        {
+          inlineData: {
+            data: cleanedBytes,
+            mimeType: detectedMime
+          }
+        },
+        prompt
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: responseSchema
+      }
+    });
+
+    const aiText = response.text || "{}";
+    const result = JSON.parse(aiText);
+    res.json(result);
+  } catch (err: any) {
+    console.error("Error in analyze-meal:", err);
+    res.status(500).json({ error: err.message || "Failed to analyze meal image" });
   }
 });
 

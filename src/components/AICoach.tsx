@@ -5,6 +5,7 @@ interface Message {
   role: "user" | "coach";
   content: string;
   timestamp: string;
+  groundingSources?: { title: string; uri: string }[];
 }
 
 const PRESET_QUESTIONS = [
@@ -23,6 +24,8 @@ export default function AICoach() {
     },
   ]);
   const [input, setInput] = useState("");
+  const [useSearchGrounding, setUseSearchGrounding] = useState(false);
+  const [useHighThinking, setUseHighThinking] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const threadEndRef = useRef<HTMLDivElement>(null);
 
@@ -50,6 +53,8 @@ export default function AICoach() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
+          useSearchGrounding,
+          useHighThinking,
           history: messages.map((m) => ({
             role: m.role === "user" ? "user" : "model",
             content: m.content,
@@ -64,6 +69,7 @@ export default function AICoach() {
           {
             role: "coach",
             content: data.response,
+            groundingSources: data.groundingSources,
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           },
         ]);
@@ -132,6 +138,29 @@ export default function AICoach() {
                 : "bg-zinc-900 text-white/90 border border-white/10 whitespace-pre-wrap"
             }`}>
               {m.content}
+              
+              {m.groundingSources && m.groundingSources.length > 0 && (
+                <div className="mt-3 pt-2.5 border-t border-white/5 space-y-1">
+                  <span className="text-[8px] font-mono text-[#818CF8] uppercase tracking-wider block font-black">
+                    🌐 Google Search References:
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {m.groundingSources.map((src, sIdx) => (
+                      <a
+                        key={sIdx}
+                        href={src.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[9px] px-2 py-0.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-[#A5B4FC] border border-indigo-500/20 hover:border-indigo-500/40 rounded-none transition-all flex items-center gap-1 font-mono hover:no-underline"
+                      >
+                        <span className="text-[8px]">🔗</span>
+                        <span className="truncate max-w-[140px]">{src.title}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
               <div className="text-[8px] font-mono text-white/30 mt-2 text-right uppercase tracking-wider">{m.timestamp}</div>
             </div>
           </div>
@@ -174,6 +203,38 @@ export default function AICoach() {
           </div>
         </div>
       )}
+
+      {/* AI Config Bar */}
+      <div className="mb-4 bg-zinc-950/60 p-3 border border-white/5 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-widest font-black flex items-center gap-1">
+          ⚙️ ENGINE PROFILE:
+        </span>
+        <div className="flex items-center gap-4 text-[10px] font-mono">
+          <label className="flex items-center gap-2 text-white/70 hover:text-white cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={useSearchGrounding}
+              onChange={(e) => setUseSearchGrounding(e.target.checked)}
+              className="accent-indigo-500 rounded-none border border-white/20 w-3.5 h-3.5 cursor-pointer"
+            />
+            <span className="flex items-center gap-1">
+              🌐 Google Search data
+            </span>
+          </label>
+
+          <label className="flex items-center gap-2 text-white/70 hover:text-white cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={useHighThinking}
+              onChange={(e) => setUseHighThinking(e.target.checked)}
+              className="accent-indigo-500 rounded-none border border-white/20 w-3.5 h-3.5 cursor-pointer"
+            />
+            <span className="flex items-center gap-1 text-indigo-300 font-bold">
+              🧠 High Thinking Mode
+            </span>
+          </label>
+        </div>
+      </div>
 
       {/* Input box */}
       <form

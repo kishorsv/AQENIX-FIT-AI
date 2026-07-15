@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { UserProfile, Exercise, Challenge } from "./types";
+import { UserProfile, Exercise, Challenge, ExerciseComment } from "./types";
 import { EXERCISES_DATABASE } from "./data/exercises";
 import { auth, db } from "./firebase";
 import { signOut } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 
 // Sub components
 import MuscleAtlas from "./components/MuscleAtlas";
@@ -59,7 +59,11 @@ import {
   LogOut,
   Download,
   Check,
-  FileText
+  FileText,
+  MessageSquare,
+  Send,
+  Trash2,
+  ThumbsUp
 } from "lucide-react";
 
 export default function App() {
@@ -154,6 +158,181 @@ export default function App() {
 
   // Selected exercise detail modal state
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  
+  // Selected exercise comments state
+  const [exerciseComments, setExerciseComments] = useState<ExerciseComment[]>([]);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [loadingComments, setLoadingComments] = useState(false);
+
+  // Fetch comments when selectedExercise changes
+  useEffect(() => {
+    if (!selectedExercise) {
+      setExerciseComments([]);
+      return;
+    }
+
+    const fetchComments = async () => {
+      setLoadingComments(true);
+      try {
+        const q = query(
+          collection(db, "exerciseComments"),
+          where("exerciseId", "==", selectedExercise.id)
+        );
+        const snap = await getDocs(q);
+        const fetched: ExerciseComment[] = [];
+        snap.forEach((doc) => {
+          fetched.push(doc.data() as ExerciseComment);
+        });
+        // Sort ranked by upvotesCount descending, then by createdAt recency
+        fetched.sort((a, b) => {
+          const upvotesA = a.upvotesCount || 0;
+          const upvotesB = b.upvotesCount || 0;
+          if (upvotesB !== upvotesA) {
+            return upvotesB - upvotesA;
+          }
+          return b.createdAt.localeCompare(a.createdAt);
+        });
+        setExerciseComments(fetched);
+      } catch (e) {
+        console.error("Error fetching exercise comments:", e);
+      } finally {
+        setLoadingComments(false);
+      }
+    };
+
+    fetchComments();
+  }, [selectedExercise]);
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedExercise || !newCommentText.trim()) return;
+
+    const currentUid = auth.currentUser?.uid || "guest_user";
+    const currentUserName = user.name || "Ayqenix Athlete";
+
+    const newComment: ExerciseComment = {
+      id: "comment_" + Date.now(),
+      exerciseId: selectedExercise.id,
+      userId: currentUid,
+      userName: currentUserName,
+      commentText: newCommentText.trim(),
+      createdAt: new Date().toISOString(),
+      upvotesCount: 0,
+      upvotedBy: []
+    };
+
+    try {
+      await setDoc(doc(db, "exerciseComments", newComment.id), newComment);
+      setExerciseComments((prev) => {
+        const updated = [newComment, ...prev];
+        return [...updated].sort((a, b) => {
+          const upvotesA = a.upvotesCount || 0;
+          const upvotesB = b.upvotesCount || 0;
+          if (upvotesB !== upvotesA) {
+            return upvotesB - upvotesA;
+          }
+          return b.createdAt.localeCompare(a.createdAt);
+        });
+      });
+      setNewCommentText("");
+    } catch (e) {
+      console.error("Error adding comment to Firestore:", e);
+      alert("Failed to submit comment. Please check your connection.");
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!window.confirm("Are you sure you want to delete this comment?")) return;
+    try {
+      await deleteDoc(doc(db, "exerciseComments", commentId));
+      setExerciseComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (e) {
+      console.error("Error deleting comment:", e);
+      alert("Failed to delete comment.");
+    }
+  };
+
+  const handleToggleUpvoteComment = async (commentId: string) => {
+    const currentUid = auth.currentUser?.uid || "guest_user";
+    
+    // Optimistic local state update
+    setExerciseComments((prev) => {
+      const updated = prev.map((comment) => {
+        if (comment.id !== commentId) return comment;
+        
+        const upvotedByList = comment.upvotedBy || [];
+        const isAlreadyUpvoted = upvotedByList.includes(currentUid);
+        
+        let newUpvotedBy: string[];
+        if (isAlreadyUpvoted) {
+          newUpvotedBy = upvotedByList.filter((uid) => uid !== currentUid);
+        } else {
+          newUpvotedBy = [...upvotedByList, currentUid];
+        }
+        
+        return {
+          ...comment,
+          upvotedBy: newUpvotedBy,
+          upvotesCount: newUpvotedBy.length
+        };
+      });
+      
+      // Re-sort ranked by upvotesCount first, then createdAt recency
+      return [...updated].sort((a, b) => {
+        const upvotesA = a.upvotesCount || 0;
+        const upvotesB = b.upvotesCount || 0;
+        if (upvotesB !== upvotesA) {
+          return upvotesB - upvotesA;
+        }
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+    });
+
+    // Write to Firestore
+    try {
+      const commentToUpdate = exerciseComments.find((c) => c.id === commentId);
+      if (!commentToUpdate) return;
+
+      const upvotedByList = commentToUpdate.upvotedBy || [];
+      const isAlreadyUpvoted = upvotedByList.includes(currentUid);
+      let newUpvotedBy: string[];
+      if (isAlreadyUpvoted) {
+        newUpvotedBy = upvotedByList.filter((uid) => uid !== currentUid);
+      } else {
+        newUpvotedBy = [...upvotedByList, currentUid];
+      }
+
+      await setDoc(
+        doc(db, "exerciseComments", commentId),
+        {
+          upvotedBy: newUpvotedBy,
+          upvotesCount: newUpvotedBy.length
+        },
+        { merge: true }
+      );
+    } catch (e) {
+      console.error("Error toggling upvote in Firestore:", e);
+      // Re-fetch comments to restore accurate state on failure
+      const q = query(
+        collection(db, "exerciseComments"),
+        where("exerciseId", "==", selectedExercise?.id || "")
+      );
+      const snap = await getDocs(q);
+      const fetched: ExerciseComment[] = [];
+      snap.forEach((doc) => {
+        fetched.push(doc.data() as ExerciseComment);
+      });
+      fetched.sort((a, b) => {
+        const upvotesA = a.upvotesCount || 0;
+        const upvotesB = b.upvotesCount || 0;
+        if (upvotesB !== upvotesA) {
+          return upvotesB - upvotesA;
+        }
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+      setExerciseComments(fetched);
+    }
+  };
 
   // Recharts line chart metric state
   const [chartMetric, setChartMetric] = useState<"burn" | "score" | "weight">("burn");
@@ -1093,7 +1272,7 @@ ${dataLines}
             </div>
 
             {/* Modal Scrollable Body */}
-            <div className="p-6 space-y-6 max-h-[480px] overflow-y-auto">
+            <div className="p-6 space-y-6 max-h-[640px] md:max-h-[75vh] overflow-y-auto">
               
               {/* Sub parameters */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[10px] font-mono uppercase font-bold tracking-wider">
@@ -1152,6 +1331,123 @@ ${dataLines}
                 </div>
 
               </div>
+
+              {/* Shared Movement Discussion & Tips Section */}
+              <div className="border-t border-slate-700/40 pt-6 mt-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h5 className="text-[10px] font-mono text-primary font-bold uppercase tracking-wider flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4" />
+                    Athlete Tips & Discussions ({exerciseComments.length})
+                  </h5>
+                  <span className="text-[9px] font-mono text-text-muted uppercase">Shared Community Logs</span>
+                </div>
+
+                {/* Form to submit a comment/tip */}
+                <form onSubmit={handleAddComment} className="space-y-3 mb-5">
+                  <div className="relative">
+                    <textarea
+                      value={newCommentText}
+                      onChange={(e) => setNewCommentText(e.target.value)}
+                      placeholder="Share your setup, form advice, customized cues, or performance tips for this movement..."
+                      maxLength={500}
+                      rows={3}
+                      className="w-full bg-[#0F172A] border border-slate-700/60 focus:border-primary rounded-[16px] p-4 text-xs text-white placeholder-slate-500 focus:outline-none transition-all resize-none pr-12"
+                    />
+                    <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                      <span className="text-[9px] font-mono text-slate-500">
+                        {500 - newCommentText.length}
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={!newCommentText.trim()}
+                        className="p-2 bg-primary hover:bg-blue-600 disabled:bg-slate-800 disabled:text-slate-500 text-white rounded-[10px] transition-all cursor-pointer flex items-center justify-center shadow-sm"
+                        title="Post Athlete Tip"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {/* List of Shared Tips/Comments */}
+                {loadingComments ? (
+                  <div className="py-6 text-center text-xs font-mono text-text-muted flex items-center justify-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary" />
+                    <span>Syncing movement telemetry comments...</span>
+                  </div>
+                ) : exerciseComments.length === 0 ? (
+                  <div className="py-8 px-4 rounded-[16px] border border-dashed border-slate-700/40 text-center text-text-secondary bg-[#0F172A]/20">
+                    <MessageSquare className="w-6 h-6 text-slate-600 mx-auto mb-2 opacity-50" />
+                    <p className="font-serif italic text-xs text-slate-400">No athlete tips shared yet.</p>
+                    <p className="text-[9px] font-mono uppercase tracking-wider text-slate-500 mt-1">Be the first to post your setup details or personal tips!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
+                    {exerciseComments.map((comment) => {
+                      const isOwner = comment.userId === (auth.currentUser?.uid || "guest_user");
+                      const upvotedByList = comment.upvotedBy || [];
+                      const isUpvotedByMe = upvotedByList.includes(auth.currentUser?.uid || "guest_user");
+                      const upvoteCount = comment.upvotesCount || 0;
+                      let formattedDate = "Recent";
+                      try {
+                        formattedDate = new Date(comment.createdAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit"
+                        });
+                      } catch (_) {}
+
+                      return (
+                        <div
+                          key={comment.id}
+                          className="p-3.5 bg-[#0F172A]/40 border border-slate-700/30 rounded-[14px] flex flex-col justify-between hover:border-slate-700/50 transition-all group"
+                        >
+                          <div className="flex justify-between items-start gap-2 mb-1.5">
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-white font-sans">{comment.userName}</span>
+                                {comment.userId === "test_user_jax_2026" && (
+                                  <span className="text-[8px] font-mono bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 px-1 font-semibold uppercase">Co-founder</span>
+                                )}
+                              </div>
+                              <span className="text-[9px] font-mono text-slate-500 block mt-0.5">{formattedDate}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              {/* Upvote Button */}
+                              <button
+                                onClick={() => handleToggleUpvoteComment(comment.id)}
+                                className={`px-2 py-1 rounded-[8px] transition-all cursor-pointer text-[10px] font-mono font-bold flex items-center gap-1.5 border ${
+                                  isUpvotedByMe
+                                    ? "bg-primary/20 border-primary text-primary"
+                                    : "bg-[#0F172A] border-slate-700/60 text-slate-400 hover:text-white hover:border-slate-700/80"
+                                }`}
+                                title={isUpvotedByMe ? "Remove upvote" : "Upvote tip"}
+                              >
+                                <ThumbsUp className={`w-3 h-3 ${isUpvotedByMe ? "fill-primary" : ""}`} />
+                                <span>{upvoteCount}</span>
+                              </button>
+
+                              {isOwner && (
+                                <button
+                                  onClick={() => handleDeleteComment(comment.id)}
+                                  className="p-1.5 hover:bg-rose-500/10 text-slate-500 hover:text-rose-400 border border-transparent hover:border-rose-500/20 rounded-[8px] transition-all cursor-pointer opacity-0 group-hover:opacity-100"
+                                  title="Delete tip"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-xs text-[#CBD5E1] font-sans leading-relaxed whitespace-pre-wrap">{comment.commentText}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
             </div>
 
           </div>

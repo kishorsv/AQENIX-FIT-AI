@@ -29,8 +29,10 @@ import {
   Shield,
   Zap,
   ChevronRight,
-  Sparkle
+  Sparkle,
+  Camera
 } from "lucide-react";
+import SmartPlateScanner from "./SmartPlateScanner";
 
 interface NutritionTrackerProps {
   onEarnXP: (amount: number) => void;
@@ -77,7 +79,39 @@ interface FoodPreset {
 
 export default function NutritionTracker({ onEarnXP, userWeight = 75, userHeight = 175, userAge = 26 }: NutritionTrackerProps) {
   // Navigation inside Lifestyle Manager
-  const [activeTab, setActiveTab] = useState<"dashboard" | "meals" | "hydration" | "sleep" | "coach">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "meals" | "smart-plate" | "hydration" | "sleep" | "coach">("dashboard");
+
+  const handleSmartPlateLog = (
+    key: "breakfast" | "morningSnack" | "lunch" | "eveningSnack" | "dinner",
+    data: {
+      mealName: string;
+      calories: number;
+      protein: number;
+      carbs: number;
+      fats: number;
+      fiber: number;
+      items: string[];
+    }
+  ) => {
+    setMeals((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        logged: true,
+        calories: data.calories,
+        protein: data.protein,
+        carbs: data.carbs,
+        fats: data.fats,
+        fiber: data.fiber,
+        items: data.items,
+        timeLogged: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      }
+    }));
+    
+    setFitCoins((prev) => prev + 50);
+    onEarnXP(50);
+    triggerAlert(`Logged scanned "${data.mealName}" to ${key === "morningSnack" ? "Morning Snack" : key === "eveningSnack" ? "Evening Snack" : key}! +50 XP and +50 Fit Coins claimed.`, "coin");
+  };
 
   // Meal IDs list to enforce type safety
   const mealKeys = ["breakfast", "morningSnack", "lunch", "eveningSnack", "dinner"] as const;
@@ -560,6 +594,7 @@ export default function NutritionTracker({ onEarnXP, userWeight = 75, userHeight
         {[
           { id: "dashboard", label: "Overview Widgets", icon: Sliders },
           { id: "meals", label: "Meal Timings", icon: Coffee },
+          { id: "smart-plate", label: "Smart Plate AI", icon: Camera },
           { id: "hydration", label: "Hydration Grid", icon: Droplets },
           { id: "sleep", label: "Circadian Sleep", icon: Moon },
           { id: "coach", label: "AI Lifestyle Suggestions", icon: Sparkles }
@@ -1045,6 +1080,21 @@ export default function NutritionTracker({ onEarnXP, userWeight = 75, userHeight
                 })}
               </div>
             </div>
+          </motion.div>
+        )}
+
+        {/* TAB 2.5: SMART PLATE AI SCANNER */}
+        {activeTab === "smart-plate" && (
+          <motion.div
+            key="smart-plate"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <SmartPlateScanner
+              onLogMeal={handleSmartPlateLog}
+              mealKeys={mealKeys}
+            />
           </motion.div>
         )}
 

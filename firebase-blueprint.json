@@ -59,12 +59,50 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["userId", "fullName", "email", "onboardingComplete"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Represents a completed workout session with exercises completed and volume lifted.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "workoutName": { "type": "string" },
+        "exercises": { "type": "array" },
+        "totalVolume": { "type": "number" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "date", "workoutName", "exercises", "totalVolume"]
+    },
+    "ExerciseComment": {
+      "title": "ExerciseComment",
+      "description": "User shared tips, experiences, and instructions for a specific exercise movement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "exerciseId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "commentText": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "upvotesCount": { "type": "number" },
+        "upvotedBy": { "type": "array" }
+      },
+      "required": ["id", "exerciseId", "userId", "userName", "commentText", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User account, physiological profile, and AI generated personalized plans."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": "WorkoutLog",
+      "description": "Chronological history of completed workouts and sports performance."
+    },
+    "/exerciseComments/{commentId}": {
+      "schema": "ExerciseComment",
+      "description": "Shared user comments, suggestions, and tips on exercise movements."
     }
   }
 }

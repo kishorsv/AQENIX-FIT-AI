@@ -173,3 +173,32 @@ export interface CalendarEvent {
   notes?: string;
 }
 
+export interface WorkoutLogExercise {
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number;
+  volume: number;
+}
+
+export interface WorkoutLog {
+  id: string;
+  date: string;
+  workoutName: string;
+  exercises: WorkoutLogExercise[];
+  totalVolume: number;
+  notes?: string;
+}
+
+export interface ExerciseComment {
+  id: string;
+  exerciseId: string;
+  userId: string;
+  userName: string;
+  commentText: string;
+  createdAt: string;
+  upvotesCount?: number;
+  upvotedBy?: string[];
+}
+
+

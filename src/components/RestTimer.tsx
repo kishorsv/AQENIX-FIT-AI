@@ -68,7 +68,19 @@ export default function RestTimer() {
             announceRestOver();
             return 0;
           }
-          return prev - 1;
+          const nextSecs = prev - 1;
+          if (nextSecs === 10 && isVoiceOn) {
+            try {
+              if ("speechSynthesis" in window) {
+                const utterance = new SpeechSynthesisUtterance("Ten seconds of rest remaining. Prepare for your next exercise set.");
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+              }
+            } catch (e) {
+              console.warn("Speech Synthesis error:", e);
+            }
+          }
+          return nextSecs;
         });
       }, 1000);
     } else {
