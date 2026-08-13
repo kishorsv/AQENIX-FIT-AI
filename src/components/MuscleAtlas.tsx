@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { EXERCISES_DATABASE, getExercisesByMuscle } from "../data/exercises";
 import { Exercise } from "../types";
-import { Dumbbell, Info, Heart, Shield, Sparkles } from "lucide-react";
+import { Dumbbell, Info, Heart, Shield, Sparkles, Search, X } from "lucide-react";
 
 interface MuscleAtlasProps {
   onSelectExercise: (exercise: Exercise) => void;
@@ -70,9 +70,27 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
   const [view, setView] = useState<"front" | "back">("front");
   const [selectedMuscle, setSelectedMuscle] = useState<string>("Chest");
   const [isExerciseHovered, setIsExerciseHovered] = useState<boolean>(false);
+  const [hoveredExerciseMuscle, setHoveredExerciseMuscle] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const activeExercises = getExercisesByMuscle(selectedMuscle);
-  const detail = MUSCLE_DETAILS[selectedMuscle] || {
+
+  const displayedExercises = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return activeExercises;
+    }
+    const query = searchQuery.toLowerCase().trim();
+    return EXERCISES_DATABASE.filter(
+      (ex) =>
+        ex.name.toLowerCase().includes(query) ||
+        ex.targetMuscle.toLowerCase().includes(query) ||
+        ex.secondaryMuscles?.some((m) => m.toLowerCase().includes(query)) ||
+        ex.equipment.toLowerCase().includes(query)
+    );
+  }, [searchQuery, activeExercises]);
+
+  const activeMuscleName = hoveredExerciseMuscle || selectedMuscle;
+  const detail = MUSCLE_DETAILS[activeMuscleName] || MUSCLE_DETAILS[selectedMuscle] || {
     anatomy: "Anatomical group",
     function: "Locomotor functionality.",
     stretching: "General static hold for 30s.",
@@ -80,7 +98,7 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
   };
 
   const getMuscleProps = (muscleName: string, activeColor: string) => {
-    const isSelected = selectedMuscle === muscleName;
+    const isSelected = selectedMuscle === muscleName || hoveredExerciseMuscle === muscleName;
     const isPulsing = isSelected && isExerciseHovered;
     
     let fill = isSelected ? activeColor : "#334155";
@@ -417,28 +435,78 @@ export default function MuscleAtlas({ onSelectExercise }: MuscleAtlasProps) {
             </div>
           </div>
 
-          {/* Bottom section: Suggested Workouts */}
+          {/* Bottom section: Suggested Workouts & Exercise Search */}
           <div className="mt-6 pt-5 border-t border-white/10">
-            <h5 className="text-[10px] font-mono text-white/40 uppercase font-bold tracking-widest mb-3 flex items-center gap-2">
-              <Dumbbell className="w-3.5 h-3.5 text-white/60" />
-              Target Workouts ({activeExercises.length})
-            </h5>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[140px] overflow-y-auto pr-1">
-              {activeExercises.map((ex) => (
+            <div className="flex items-center justify-between gap-1 mb-2">
+              <h5 className="text-[10px] font-mono text-white/40 uppercase font-bold tracking-widest flex items-center gap-2">
+                <Dumbbell className="w-3.5 h-3.5 text-white/60" />
+                Target Workouts ({displayedExercises.length})
+              </h5>
+              {searchQuery.trim() !== "" && (
+                <span className="text-[9px] font-mono text-indigo-400 bg-indigo-950/60 border border-indigo-500/30 px-2 py-0.5 rounded-none">
+                  Filtered by "{searchQuery.trim()}"
+                </span>
+              )}
+            </div>
+
+            {/* Search Input Field */}
+            <div className="relative mb-3">
+              <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search exercises by name or muscle (e.g. Bench, Quads, Abs)..."
+                className="w-full bg-zinc-950 border border-white/10 focus:border-white/40 text-white text-xs pl-8 pr-8 py-2 font-sans placeholder:text-white/30 focus:outline-none transition-all rounded-none"
+              />
+              {searchQuery && (
                 <button
-                  key={ex.id}
-                  onClick={() => onSelectExercise(ex)}
-                  onMouseEnter={() => setIsExerciseHovered(true)}
-                  onMouseLeave={() => setIsExerciseHovered(false)}
-                  className="flex items-center justify-between p-2.5 bg-zinc-900 border border-white/10 hover:border-white hover:bg-zinc-850 rounded-none text-left text-xs transition-all duration-200 group text-white/80 hover:text-white cursor-pointer"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white cursor-pointer p-0.5"
+                  title="Clear search"
                 >
-                  <span className="font-bold font-sans truncate">{ex.name}</span>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-none bg-zinc-950 border border-white/5 group-hover:border-white/10 group-hover:text-indigo-400 uppercase tracking-widest">
-                    {ex.difficulty}
-                  </span>
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ))}
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto pr-1">
+              {displayedExercises.length > 0 ? (
+                displayedExercises.map((ex) => (
+                  <button
+                    key={ex.id}
+                    onClick={() => {
+                      if (ex.targetMuscle && MUSCLE_DETAILS[ex.targetMuscle]) {
+                        setSelectedMuscle(ex.targetMuscle);
+                      }
+                      onSelectExercise(ex);
+                    }}
+                    onMouseEnter={() => {
+                      setIsExerciseHovered(true);
+                      setHoveredExerciseMuscle(ex.targetMuscle);
+                    }}
+                    onMouseLeave={() => {
+                      setIsExerciseHovered(false);
+                      setHoveredExerciseMuscle(null);
+                    }}
+                    className="flex items-center justify-between p-2.5 bg-zinc-900 border border-white/10 hover:border-white hover:bg-zinc-850 rounded-none text-left text-xs transition-all duration-200 group text-white/80 hover:text-white cursor-pointer"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <span className="font-bold font-sans truncate block">{ex.name}</span>
+                      <span className="text-[9px] font-mono text-white/40 block truncate mt-0.5">
+                        {ex.targetMuscle} • {ex.equipment}
+                      </span>
+                    </div>
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-none bg-zinc-950 border border-white/5 group-hover:border-white/10 group-hover:text-indigo-400 uppercase tracking-widest shrink-0">
+                      {ex.difficulty}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <div className="col-span-2 py-6 text-center text-white/40 font-mono text-xs bg-zinc-950/50 border border-white/5">
+                  No exercises found matching "{searchQuery}"
+                </div>
+              )}
             </div>
           </div>
 
