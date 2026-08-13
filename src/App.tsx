@@ -533,7 +533,36 @@ ${dataLines}
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-bg-dark to-[#020617] text-white flex flex-col font-sans selection:bg-primary/30 selection:text-[#CBD5E1] pb-12">
+    <div className="min-h-screen bg-gradient-to-b from-bg-dark to-[#020617] text-white flex flex-col font-sans selection:bg-primary/30 selection:text-[#CBD5E1] pb-12 relative overflow-x-hidden">
+      
+      {/* Background Animated Watermark Typography & Ambient Color Orbs */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none">
+        {/* Full-bleed created font size watermark on background */}
+        <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-full text-center whitespace-nowrap opacity-[0.035] bg-watermark-text font-black tracking-tighter animate-drift">
+          AYQENIX FIT AI
+        </div>
+        <div className="absolute top-[38vh] -left-20 text-left whitespace-nowrap opacity-[0.025] bg-watermark-text font-black tracking-tighter animate-drift" style={{ animationDelay: '-5s' }}>
+          ENTERPRISE INTELLIGENCE
+        </div>
+        <div className="absolute top-[75vh] right-0 text-right whitespace-nowrap opacity-[0.025] bg-watermark-text font-black tracking-tighter animate-drift" style={{ animationDelay: '-10s' }}>
+          SPORTS PHYSIOLOGY
+        </div>
+
+        {/* Ambient Vibrant Color Orbs */}
+        <div className="absolute top-[-100px] left-[-100px] w-[500px] h-[500px] orb-blue blur-3xl opacity-60 animate-float" />
+        <div className="absolute top-[30%] right-[-150px] w-[600px] h-[600px] orb-cyan blur-3xl opacity-50 animate-float" style={{ animationDelay: '-2s' }} />
+        <div className="absolute top-[65%] left-[-100px] w-[550px] h-[550px] orb-emerald blur-3xl opacity-40 animate-float" style={{ animationDelay: '-4s' }} />
+        <div className="absolute bottom-[-100px] right-[10%] w-[500px] h-[500px] orb-purple blur-3xl opacity-50 animate-float" style={{ animationDelay: '-6s' }} />
+
+        {/* High-tech grid mesh overlay */}
+        <div 
+          className="absolute inset-0 opacity-[0.02]" 
+          style={{ 
+            backgroundImage: `radial-gradient(circle at 1px 1px, rgba(255,255,255,0.8) 1px, transparent 0)`,
+            backgroundSize: '32px 32px' 
+          }} 
+        />
+      </div>
       
       {/* 1. Global Navigation Header */}
       <header className="border-b-[1.5px] border-slate-700/50 bg-bg-dark/80 sticky top-0 z-40 backdrop-blur-md">
@@ -726,7 +755,7 @@ ${dataLines}
       </nav>
 
       {/* 3. Main content body */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 relative z-10">
         
         {/* Render Tab Screens */}
         {activeTab === "dashboard" && (

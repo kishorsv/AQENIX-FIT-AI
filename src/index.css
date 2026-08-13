@@ -84,6 +84,23 @@
   font-weight: 600;
 }
 
+/* Full Created Background Watermark Typography */
+.bg-watermark-text {
+  font-family: var(--font-display);
+  font-size: clamp(100px, 16vw, 280px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.04);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  line-height: 0.8;
+  user-select: none;
+  pointer-events: none;
+}
+
 /* Animations and Premium Visual Styles */
 @keyframes float {
   0%, 100% { transform: translateY(0px); }
@@ -100,12 +117,60 @@
   50% { opacity: 1; transform: scale(1.01); }
 }
 
+@keyframes bg-drift {
+  0% { transform: translateX(0%) translateY(0%); }
+  50% { transform: translateX(-3%) translateY(2%); }
+  100% { transform: translateX(0%) translateY(0%); }
+}
+
+@keyframes laser-scan {
+  0% { top: 0%; opacity: 0.3; }
+  50% { opacity: 1; }
+  100% { top: 100%; opacity: 0.3; }
+}
+
+@keyframes shimmer-sweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
 .animate-float {
   animation: float 4s ease-in-out infinite;
 }
 
 .animate-glow {
   animation: glow-pulse 3s infinite ease-in-out;
+}
+
+.animate-drift {
+  animation: bg-drift 20s ease-in-out infinite;
+}
+
+.animate-laser {
+  animation: laser-scan 2.5s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0) 100%);
+  background-size: 200% 100%;
+  animation: shimmer-sweep 3s infinite;
+}
+
+/* Color Glow Orb Effects */
+.orb-cyan {
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, rgba(6, 182, 212, 0) 70%);
+}
+
+.orb-emerald {
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0) 70%);
+}
+
+.orb-blue {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, rgba(37, 99, 235, 0) 70%);
+}
+
+.orb-purple {
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, rgba(168, 85, 247, 0) 70%);
 }
 
 /* Card lift feedback */
@@ -145,3 +210,4 @@
   outline: 2px solid #2563EB;
   outline-offset: 2px;
 }
+
